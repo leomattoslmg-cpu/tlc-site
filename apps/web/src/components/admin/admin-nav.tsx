@@ -3,6 +3,7 @@ import Link from 'next/link';
 const ITENS = [
   { href: '/portal/admin/painel', rotulo: 'Painel' },
   { href: '/portal/admin/eventos', rotulo: 'Eventos' },
+  { href: '/portal/admin/equipe', rotulo: 'Equipe' },
   { href: '/portal/admin/qrcode', rotulo: 'QR Code' },
   { href: '/portal/admin/membros', rotulo: 'Cadastro' },
   { href: '/portal/admin/relatorios', rotulo: 'Planilhas' },
