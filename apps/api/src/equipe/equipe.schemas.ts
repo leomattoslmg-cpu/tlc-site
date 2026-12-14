@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const chamadaSchema = z.object({
   titulo: z.string().trim().min(3, 'Informe o título').max(120, 'Título muito longo'),
   descricao: z.string().trim().max(2000, 'Texto muito longo').optional(),
+  condicoes: z.string().trim().max(5000, 'Texto das condições muito longo (máximo 5000 letras)').optional(),
 });
 export type ChamadaInput = z.infer<typeof chamadaSchema>;
 
@@ -19,6 +20,7 @@ export const inscricaoSchema = z.object({
   coordenou_detalhe: texto(200, 'Texto muito longo (máximo 200 letras)'),
   disponivel_3_dias: z.boolean({ required_error: 'Informe se tem disponibilidade nos 3 dias', invalid_type_error: 'Informe se tem disponibilidade nos 3 dias' }),
   observacoes: z.string().trim().max(500, 'Observação muito longa (máximo 500 letras)').optional(),
+  ciente: z.boolean().default(false),
 });
 export type InscricaoInput = z.infer<typeof inscricaoSchema>;
 

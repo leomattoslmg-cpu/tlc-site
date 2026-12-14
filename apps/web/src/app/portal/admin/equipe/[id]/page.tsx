@@ -8,7 +8,7 @@ import { apiAutenticada } from '@/lib/sessao';
 export const metadata: Metadata = { title: 'Inscritos da equipe', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-interface Inscrito { id: string; nome: string; tlc: string; comunidade: string; cidade: string; areas: string[]; observacoes: string | null; status: string; criado_em: string; telefone: string | null; setores_ja_serviu: string | null; ultimo_setor: string | null; ja_coordenou: boolean | null; coordenou_detalhe: string | null; disponivel_3_dias: boolean | null }
+interface Inscrito { id: string; nome: string; tlc: string; comunidade: string; cidade: string; areas: string[]; observacoes: string | null; status: string; criado_em: string; telefone: string | null; setores_ja_serviu: string | null; ultimo_setor: string | null; ja_coordenou: boolean | null; coordenou_detalhe: string | null; disponivel_3_dias: boolean | null; ciente_em: string | null }
 interface Detalhe { chamada: { id: string; titulo: string; areas: string[]; status: 'aberta' | 'encerrada' }; data: Inscrito[] }
 
 export default async function InscritosEquipe({ params, searchParams }: { params: { id: string }; searchParams: { situacao?: string; disp?: string } }) {
@@ -42,7 +42,7 @@ export default async function InscritosEquipe({ params, searchParams }: { params
           <h1 className="text-3xl">{d.chamada.titulo}</h1>
           <p className="mt-1 text-texto-apoio">{d.chamada.status === 'aberta' ? 'Inscrições abertas' : 'Inscrições encerradas'} · {d.data.length} inscrito(s): {por('confirmado')} confirmado(s), {por('pendente')} pendente(s), {por('recusado')} recusado(s)</p>
         </div>
-        <AcoesChamada id={id} titulo={d.chamada.titulo} status={d.chamada.status} descricao={completa?.descricao ?? null} />
+        <AcoesChamada id={id} titulo={d.chamada.titulo} status={d.chamada.status} descricao={completa?.descricao ?? null} condicoes={completa?.condicoes ?? null} />
       </div>
 
       <div className="mt-6 space-y-3">
@@ -70,7 +70,7 @@ export default async function InscritosEquipe({ params, searchParams }: { params
             <tbody className="divide-y divide-borda">
               {linhas.map((i) => (
                 <tr key={i.id} className="align-top">
-                  <td className="py-2.5 pr-3 font-semibold">{i.nome}<span className="block text-sm font-normal text-texto-apoio">{i.telefone ? formatarTelefone(i.telefone) : '—'} · {i.cidade}</span></td>
+                  <td className="py-2.5 pr-3 font-semibold">{i.nome}<span className="block text-sm font-normal text-texto-apoio">{i.telefone ? formatarTelefone(i.telefone) : '—'} · {i.cidade}</span>{i.ciente_em && <span className="block text-xs font-normal text-texto-apoio">Ciente das condições em {new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Campo_Grande' }).format(new Date(i.ciente_em))}</span>}</td>
                   <td className="py-2.5 pr-3">{i.tlc}<span className="block text-sm text-texto-apoio">{i.comunidade}</span></td>
                   <td className="max-w-[240px] py-2.5 pr-3 text-sm">
                     <span className="block">Já serviu: {i.setores_ja_serviu || '—'}</span>

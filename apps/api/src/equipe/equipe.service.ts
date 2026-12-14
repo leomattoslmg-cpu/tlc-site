@@ -38,7 +38,7 @@ export class EquipeService {
     const dono = await this.membroAtivoComTelefone(user.id);
     const membro = dono?.id ?? null;
     const r = await this.db.query(
-      `SELECT ch.id, ch.titulo, ch.descricao, ch.areas, ch.status, ch.criado_em,
+      `SELECT ch.id, ch.titulo, ch.descricao, ch.condicoes, ch.areas, ch.status, ch.criado_em,
               (SELECT count(*) FROM inscricoes_equipe i WHERE i.chamada_id = ch.id)::int AS total,
               (mi.id IS NOT NULL) AS inscrito, mi.areas AS minhas_areas, mi.observacoes AS minhas_observacoes, mi.status AS minha_situacao,
               mi.telefone AS minha_telefone, mi.setores_ja_serviu AS meus_setores, mi.ultimo_setor AS meu_ultimo_setor,
@@ -56,8 +56,8 @@ export class EquipeService {
     const org = await this.organizacao.id();
     const id = await this.db.transaction(async (c) => {
       const r = await c.query<{ id: string }>(
-        `INSERT INTO chamadas_equipe (organizacao_id, titulo, descricao, criado_por) VALUES ($1, $2, $3, $4) RETURNING id`,
-        [org, d.titulo, d.descricao || null, user.id],
+        `INSERT INTO chamadas_equipe (organizacao_id, titulo, descricao, condicoes, criado_por) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [org, d.titulo, d.descricao || null, d.condicoes || null, user.id],
       );
       await this.auditoria.registrar('equipe.abrir', 'chamadas_equipe', r.rows[0].id, user.id, { titulo: d.titulo }, ip, c);
       return r.rows[0].id;
@@ -70,10 +70,10 @@ export class EquipeService {
     const org = await this.organizacao.id();
     await this.db.transaction(async (c) => {
       const r = await c.query(
-        `UPDATE chamadas_equipe SET titulo = $3, descricao = $4, status = $5,
+        `UPDATE chamadas_equipe SET titulo = $3, descricao = $4, condicoes = $6, status = $5,
                 encerrada_em = CASE WHEN $5 = 'encerrada' THEN COALESCE(encerrada_em, now()) ELSE NULL END, atualizado_em = now()
           WHERE id = $1 AND organizacao_id = $2 AND excluido_em IS NULL`,
-        [id, org, d.titulo, d.descricao || null, d.status],
+        [id, org, d.titulo, d.descricao || null, d.status, d.condicoes || null],
       );
       if (!r.rowCount) throw Erros.naoEncontrado('Chamada não encontrada');
       await this.auditoria.registrar(d.status === 'encerrada' ? 'equipe.encerrar' : 'equipe.editar', 'chamadas_equipe', id, user.id, { titulo: d.titulo }, ip, c);
@@ -99,7 +99,7 @@ export class EquipeService {
               COALESCE(NULLIF(trim(m.comunidade), ''), 'Não informada') AS comunidade,
               COALESCE(NULLIF(trim(m.cidade), ''), 'Não informada') AS cidade,
               i.areas, i.observacoes, i.status, i.criado_em, i.telefone, i.setores_ja_serviu, i.ultimo_setor,
-              i.ja_coordenou, i.coordenou_detalhe, i.disponivel_3_dias
+              i.ja_coordenou, i.coordenou_detalhe, i.disponivel_3_dias, i.ciente_em
          FROM inscricoes_equipe i JOIN membros m ON m.id = i.membro_id
         WHERE i.chamada_id = $1 ORDER BY i.criado_em`,
       [chamadaId],
@@ -111,20 +111,22 @@ export class EquipeService {
     const org = await this.organizacao.id();
     const membro = await this.membroAtivo(user.id);
     if (!membro) throw Erros.semPermissao();
-    const ch = await this.db.query<{ status: string }>(
-      `SELECT status FROM chamadas_equipe WHERE id = $1 AND organizacao_id = $2 AND excluido_em IS NULL`,
+    const ch = await this.db.query<{ status: string; condicoes: string | null }>(
+      `SELECT status, condicoes FROM chamadas_equipe WHERE id = $1 AND organizacao_id = $2 AND excluido_em IS NULL`,
       [chamadaId, org],
     );
     if (!ch.rows[0]) throw Erros.naoEncontrado('Chamada não encontrada');
     if (ch.rows[0].status !== 'aberta') throw Erros.conflito('As inscrições desta chamada estão encerradas.');
+    if (ch.rows[0].condicoes && !d.ciente) throw Erros.validacao([{ campo: 'ciente', mensagem: 'Confirme que leu e está ciente das condições.' }]);
     await this.db.transaction(async (c) => {
       await c.query(
-        `INSERT INTO inscricoes_equipe (chamada_id, membro_id, observacoes, telefone, setores_ja_serviu, ultimo_setor, ja_coordenou, coordenou_detalhe, disponivel_3_dias)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        `INSERT INTO inscricoes_equipe (chamada_id, membro_id, observacoes, telefone, setores_ja_serviu, ultimo_setor, ja_coordenou, coordenou_detalhe, disponivel_3_dias, ciente_em)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $10::boolean THEN now() END)
          ON CONFLICT (chamada_id, membro_id) DO UPDATE SET observacoes = EXCLUDED.observacoes, telefone = EXCLUDED.telefone,
            setores_ja_serviu = EXCLUDED.setores_ja_serviu, ultimo_setor = EXCLUDED.ultimo_setor, ja_coordenou = EXCLUDED.ja_coordenou,
-           coordenou_detalhe = EXCLUDED.coordenou_detalhe, disponivel_3_dias = EXCLUDED.disponivel_3_dias, atualizado_em = now()`,
-        [chamadaId, membro, d.observacoes || null, d.telefone, d.setores_ja_serviu, d.ultimo_setor || null, d.ja_coordenou, d.ja_coordenou ? d.coordenou_detalhe || null : null, d.disponivel_3_dias],
+           coordenou_detalhe = EXCLUDED.coordenou_detalhe, disponivel_3_dias = EXCLUDED.disponivel_3_dias,
+           ciente_em = COALESCE(inscricoes_equipe.ciente_em, EXCLUDED.ciente_em), atualizado_em = now()`,
+        [chamadaId, membro, d.observacoes || null, d.telefone, d.setores_ja_serviu, d.ultimo_setor || null, d.ja_coordenou, d.ja_coordenou ? d.coordenou_detalhe || null : null, d.disponivel_3_dias, d.ciente],
       );
       await this.auditoria.registrar('equipe.inscrever', 'chamadas_equipe', chamadaId, user.id, {}, ip, c);
     });

@@ -3,12 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { chamarPortal } from '@/lib/cliente';
+import { paragrafos } from '@/lib/format';
 import { formatarTelefone } from '@/lib/telefone';
 
 export interface Chamada {
   id: string;
   titulo: string;
   descricao: string | null;
+  condicoes: string | null;
   areas: string[];
   status: 'aberta' | 'encerrada';
   criado_em: string;
@@ -48,6 +50,8 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
   const [coord, setCoord] = useState<boolean | null>(chamada.meu_ja_coordenou);
   const [coordDet, setCoordDet] = useState(chamada.meu_coordenou_detalhe ?? '');
   const [disp, setDisp] = useState<boolean | null>(chamada.minha_disponibilidade);
+  const [leu, setLeu] = useState(false);
+  const [liberado, setLiberado] = useState(!chamada.condicoes || chamada.inscrito);
   const [erro, setErro] = useState('');
   const [ok, setOk] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -70,6 +74,7 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
       coordenou_detalhe: coord ? coordDet.trim() || undefined : undefined,
       disponivel_3_dias: disp,
       observacoes: obs.trim() || undefined,
+      ciente: true,
     });
     setEnviando(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível enviar.');
@@ -86,6 +91,22 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     setSetores('');
     setObs('');
     router.refresh();
+  }
+
+  if (!liberado && chamada.condicoes) {
+    return (
+      <div className="mt-4 space-y-4">
+        <div className="rounded-cartao border border-destaque p-4">
+          <h3 className="mb-2 text-lg font-bold">Antes de se inscrever, leia com atenção</h3>
+          <div className="space-y-2">{paragrafos(chamada.condicoes).map((p, i) => <p key={i}>{p}</p>)}</div>
+        </div>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={leu} onChange={(e) => setLeu(e.target.checked)} />
+          <span className="font-semibold">Li e estou ciente das condições acima.</span>
+        </label>
+        <button type="button" disabled={!leu} onClick={() => setLiberado(true)} className="btn-primario disabled:opacity-50">Continuar para a inscrição</button>
+      </div>
+    );
   }
 
   return (
@@ -128,7 +149,7 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
 /** Coordenação: abre uma nova chamada (as áreas vêm uma por linha). */
 export function NovaChamada() {
   const router = useRouter();
-  const [v, setV] = useState({ titulo: '', descricao: '' });
+  const [v, setV] = useState({ titulo: '', descricao: '', condicoes: '' });
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
@@ -137,10 +158,10 @@ export function NovaChamada() {
     setErro('');
     if (v.titulo.trim().length < 3) return setErro('Informe o título (ex.: Equipe de serviço do 90º TLC).');
     setEnviando(true);
-    const r = await chamarPortal('equipe/chamadas', 'POST', { titulo: v.titulo.trim(), descricao: v.descricao.trim() || undefined });
+    const r = await chamarPortal('equipe/chamadas', 'POST', { titulo: v.titulo.trim(), descricao: v.descricao.trim() || undefined, condicoes: v.condicoes.trim() || undefined });
     setEnviando(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível abrir.');
-    setV({ titulo: '', descricao: '' });
+    setV({ titulo: '', descricao: '', condicoes: '' });
     router.refresh();
   }
 
@@ -154,6 +175,10 @@ export function NovaChamada() {
         <label htmlFor="ch-desc" className="mb-1 block font-semibold">Explicação (data, local, o que levar…)</label>
         <textarea id="ch-desc" rows={4} maxLength={2000} className="campo py-3" value={v.descricao} onChange={(e) => setV({ ...v, descricao: e.target.value })} />
       </div>
+      <div>
+        <label htmlFor="ch-cond" className="mb-1 block font-semibold">Condições e avisos (opcional)</label>
+        <textarea id="ch-cond" rows={6} maxLength={5000} className="campo py-3" value={v.condicoes} onChange={(e) => setV({ ...v, condicoes: e.target.value })} placeholder="Se preencher, a pessoa lê este texto e marca que está ciente antes de ver o formulário de inscrição." />
+      </div>
       <Erro t={erro} />
       <button type="submit" disabled={enviando} className="btn-primario w-full disabled:opacity-60 sm:w-auto">{enviando ? 'Abrindo…' : 'Abrir inscrições e avisar no celular'}</button>
     </form>
@@ -161,7 +186,7 @@ export function NovaChamada() {
 }
 
 /** Coordenação: encerra, reabre ou exclui a chamada. */
-export function AcoesChamada({ id, titulo, status, descricao }: { id: string; titulo: string; status: 'aberta' | 'encerrada'; descricao: string | null }) {
+export function AcoesChamada({ id, titulo, status, descricao, condicoes }: { id: string; titulo: string; status: 'aberta' | 'encerrada'; descricao: string | null; condicoes: string | null }) {
   const router = useRouter();
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -169,7 +194,7 @@ export function AcoesChamada({ id, titulo, status, descricao }: { id: string; ti
   async function mudar(novo: 'aberta' | 'encerrada') {
     setOcupado(true);
     setErro('');
-    const r = await chamarPortal(`equipe/chamadas/${id}`, 'PATCH', { titulo, descricao: descricao ?? undefined, status: novo });
+    const r = await chamarPortal(`equipe/chamadas/${id}`, 'PATCH', { titulo, descricao: descricao ?? undefined, condicoes: condicoes ?? undefined, status: novo });
     setOcupado(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível salvar.');
     router.refresh();
