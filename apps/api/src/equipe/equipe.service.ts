@@ -57,8 +57,8 @@ export class EquipeService {
     const org = await this.organizacao.id();
     const id = await this.db.transaction(async (c) => {
       const r = await c.query<{ id: string }>(
-        `INSERT INTO chamadas_equipe (organizacao_id, titulo, descricao, areas, criado_por) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [org, d.titulo, d.descricao || null, limpar(d.areas), user.id],
+        `INSERT INTO chamadas_equipe (organizacao_id, titulo, descricao, criado_por) VALUES ($1, $2, $3, $4) RETURNING id`,
+        [org, d.titulo, d.descricao || null, user.id],
       );
       await this.auditoria.registrar('equipe.abrir', 'chamadas_equipe', r.rows[0].id, user.id, { titulo: d.titulo }, ip, c);
       return r.rows[0].id;
@@ -71,10 +71,10 @@ export class EquipeService {
     const org = await this.organizacao.id();
     await this.db.transaction(async (c) => {
       const r = await c.query(
-        `UPDATE chamadas_equipe SET titulo = $3, descricao = $4, areas = $5, status = $6,
-                encerrada_em = CASE WHEN $6 = 'encerrada' THEN COALESCE(encerrada_em, now()) ELSE NULL END, atualizado_em = now()
+        `UPDATE chamadas_equipe SET titulo = $3, descricao = $4, status = $5,
+                encerrada_em = CASE WHEN $5 = 'encerrada' THEN COALESCE(encerrada_em, now()) ELSE NULL END, atualizado_em = now()
           WHERE id = $1 AND organizacao_id = $2 AND excluido_em IS NULL`,
-        [id, org, d.titulo, d.descricao || null, limpar(d.areas), d.status],
+        [id, org, d.titulo, d.descricao || null, d.status],
       );
       if (!r.rowCount) throw Erros.naoEncontrado('Chamada não encontrada');
       await this.auditoria.registrar(d.status === 'encerrada' ? 'equipe.encerrar' : 'equipe.editar', 'chamadas_equipe', id, user.id, { titulo: d.titulo }, ip, c);
@@ -112,15 +112,14 @@ export class EquipeService {
     const org = await this.organizacao.id();
     const membro = await this.membroAtivo(user.id);
     if (!membro) throw Erros.semPermissao();
-    const ch = await this.db.query<{ areas: string[]; status: string }>(
-      `SELECT areas, status FROM chamadas_equipe WHERE id = $1 AND organizacao_id = $2 AND excluido_em IS NULL`,
+    const ch = await this.db.query<{ status: string }>(
+      `SELECT status FROM chamadas_equipe WHERE id = $1 AND organizacao_id = $2 AND excluido_em IS NULL`,
       [chamadaId, org],
     );
     if (!ch.rows[0]) throw Erros.naoEncontrado('Chamada não encontrada');
     if (ch.rows[0].status !== 'aberta') throw Erros.conflito('As inscrições desta chamada estão encerradas.');
     const areas = limpar(d.areas);
-    if (areas.some((a) => !ch.rows[0].areas.includes(a))) throw Erros.validacao([{ campo: 'areas', mensagem: 'Escolha apenas áreas da lista.' }]);
-    if (ch.rows[0].areas.length > 0 && areas.length === 0) throw Erros.validacao([{ campo: 'areas', mensagem: 'Escolha ao menos uma área para servir.' }]);
+    if (areas.length === 0) throw Erros.validacao([{ campo: 'areas', mensagem: 'Informe onde você quer servir.' }]);
     await this.db.transaction(async (c) => {
       await c.query(
         `INSERT INTO inscricoes_equipe (chamada_id, membro_id, areas, observacoes, telefone, setores_ja_serviu, ultimo_setor, ja_coordenou, coordenou_detalhe, disponivel_3_dias)

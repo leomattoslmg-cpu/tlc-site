@@ -19,10 +19,15 @@ export default async function InscritosEquipe({ params, searchParams }: { params
   ]);
   if (!d) return <div className="container-tlc py-8 sm:py-12"><AdminNav atual="/portal/admin/equipe" /><SemAcesso /></div>;
   const completa = lista?.data.find((c) => c.id === id);
-  const area = d.chamada.areas.includes(searchParams.area ?? '') ? searchParams.area : undefined;
+  // As áreas são as que as próprias pessoas escreveram (agrupadas sem diferenciar maiúsculas).
+  const chaves = new Map<string, string>();
+  for (const i of d.data) for (const a of i.areas) if (!chaves.has(a.toLowerCase())) chaves.set(a.toLowerCase(), a);
+  const areasLista = Array.from(chaves.entries()).sort((x, y) => x[1].localeCompare(y[1], 'pt-BR'));
+  const area = chaves.has((searchParams.area ?? '').toLowerCase()) ? (searchParams.area ?? '').toLowerCase() : undefined;
+  const tem = (i: Inscrito, a: string) => i.areas.some((x) => x.toLowerCase() === a);
   const sit = ['pendente', 'confirmado', 'recusado'].includes(searchParams.situacao ?? '') ? searchParams.situacao : undefined;
   const disp = searchParams.disp === 'sim' || searchParams.disp === 'nao' ? searchParams.disp : undefined;
-  const linhas = d.data.filter((i) => (!area || i.areas.includes(area)) && (!sit || i.status === sit) && (!disp || (disp === 'sim') === (i.disponivel_3_dias === true)));
+  const linhas = d.data.filter((i) => (!area || tem(i, area)) && (!sit || i.status === sit) && (!disp || (disp === 'sim') === (i.disponivel_3_dias === true)));
   const por = (s: string) => d.data.filter((i) => i.status === s).length;
   const href = (e: { area?: string; situacao?: string; disp?: string }) => {
     const q = new URLSearchParams();
@@ -45,14 +50,14 @@ export default async function InscritosEquipe({ params, searchParams }: { params
           <h1 className="text-3xl">{d.chamada.titulo}</h1>
           <p className="mt-1 text-texto-apoio">{d.chamada.status === 'aberta' ? 'Inscrições abertas' : 'Inscrições encerradas'} · {d.data.length} inscrito(s): {por('confirmado')} confirmado(s), {por('pendente')} pendente(s), {por('recusado')} recusado(s)</p>
         </div>
-        <AcoesChamada id={id} titulo={d.chamada.titulo} status={d.chamada.status} descricao={completa?.descricao ?? null} areas={d.chamada.areas} />
+        <AcoesChamada id={id} titulo={d.chamada.titulo} status={d.chamada.status} descricao={completa?.descricao ?? null} />
       </div>
 
       <div className="mt-6 space-y-3">
-        {d.chamada.areas.length > 0 && (
+        {areasLista.length > 0 && (
           <div className="flex flex-wrap gap-2" aria-label="Filtrar por área">
             <Link href={href({ area: undefined })} className={chip(!area)}>Todas as áreas</Link>
-            {d.chamada.areas.map((a) => <Link key={a} href={href({ area: a })} className={chip(area === a)}>{a} ({d.data.filter((i) => i.areas.includes(a)).length})</Link>)}
+            {areasLista.map(([k, nome]) => <Link key={k} href={href({ area: k })} className={chip(area === k)}>{nome} ({d.data.filter((i) => tem(i, k)).length})</Link>)}
           </div>
         )}
         <div className="flex flex-wrap gap-2" aria-label="Filtrar por situação">

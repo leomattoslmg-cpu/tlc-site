@@ -5,7 +5,6 @@ const area = z.string().trim().min(1).max(60);
 export const chamadaSchema = z.object({
   titulo: z.string().trim().min(3, 'Informe o título').max(120, 'Título muito longo'),
   descricao: z.string().trim().max(2000, 'Texto muito longo').optional(),
-  areas: z.array(area).max(20, 'No máximo 20 áreas').default([]),
 });
 export type ChamadaInput = z.infer<typeof chamadaSchema>;
 
@@ -15,7 +14,7 @@ export type EditarChamadaInput = z.infer<typeof editarChamadaSchema>;
 const texto = (max: number, msg: string) => z.string().trim().max(max, msg).optional();
 
 export const inscricaoSchema = z.object({
-  areas: z.array(area).max(20).default([]),
+  areas: z.array(area).min(1, 'Informe onde você quer servir').max(20, 'No máximo 20 áreas'),
   telefone: z.string().trim().transform((v) => v.replace(/\D/g, '')).refine((v) => v.length >= 10 && v.length <= 13, 'Informe o telefone com DDD, por exemplo (67) 99999-9999'),
   setores_ja_serviu: texto(300, 'Texto muito longo em "setores em que já serviu" (máximo 300 letras)'),
   ultimo_setor: texto(100, 'Texto muito longo em "último setor" (máximo 100 letras)'),

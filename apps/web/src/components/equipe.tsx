@@ -11,6 +11,7 @@ export interface Chamada {
   descricao: string | null;
   areas: string[];
   status: 'aberta' | 'encerrada';
+  criado_em: string;
   total: number;
   inscrito: boolean;
   minhas_areas: string[] | null;
@@ -40,7 +41,7 @@ const Erro = ({ t }: { t: string }) => (t ? <p role="alert" className="rounded-c
 /** Formulário do membro: escolhe onde quer servir e envia (ou atualiza/cancela) a inscrição. */
 export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada; telefoneInicial?: string | null }) {
   const router = useRouter();
-  const [areas, setAreas] = useState<string[]>(chamada.minhas_areas ?? []);
+  const [areasTxt, setAreasTxt] = useState((chamada.minhas_areas ?? []).join(', '));
   const [obs, setObs] = useState(chamada.minhas_observacoes ?? '');
   const [tel, setTel] = useState(formatarTelefone(chamada.minha_telefone ?? telefoneInicial));
   const [setores, setSetores] = useState(chamada.meus_setores ?? '');
@@ -56,7 +57,8 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     ev.preventDefault();
     setErro('');
     setOk('');
-    if (chamada.areas.length > 0 && areas.length === 0) return setErro('Escolha ao menos uma área para servir.');
+    const areas = Array.from(new Set(areasTxt.split(/[,;\n]/).map((a) => a.trim().slice(0, 60)).filter(Boolean)));
+    if (areas.length === 0) return setErro('Informe onde você quer servir.');
     const digitos = tel.replace(/\D/g, '');
     if (digitos.length < 10 || digitos.length > 11) return setErro('Informe o telefone com DDD, por exemplo (67) 99999-9999.');
     if (coord === null) return setErro('Informe se você já foi coordenador(a) em alguma edição do TLC.');
@@ -84,26 +86,17 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     const r = await chamarPortal(`equipe/chamadas/${chamada.id}/inscricao`, 'DELETE');
     setEnviando(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível cancelar.');
-    setAreas([]);
+    setAreasTxt('');
     setObs('');
     router.refresh();
   }
 
   return (
     <form onSubmit={enviar} noValidate className="mt-4 space-y-4">
-      {chamada.areas.length > 0 && (
-        <fieldset>
-          <legend className="mb-2 font-semibold">Onde você quer servir?</legend>
-          <div className="grid gap-1 sm:grid-cols-2">
-            {chamada.areas.map((a) => (
-              <label key={a} className="flex min-h-[44px] items-center gap-3">
-                <input type="checkbox" className="h-5 w-5" checked={areas.includes(a)} onChange={(e) => setAreas(e.target.checked ? [...areas, a] : areas.filter((x) => x !== a))} />
-                <span>{a}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
+      <div>
+        <label htmlFor={`areas-${chamada.id}`} className="mb-1 block font-semibold">Onde você quer servir?</label>
+        <input id={`areas-${chamada.id}`} maxLength={200} className="campo" value={areasTxt} onChange={(e) => setAreasTxt(e.target.value)} placeholder="Ex.: cozinha, louvor (separe com vírgula)" />
+      </div>
       <div>
         <label htmlFor={`tel-${chamada.id}`} className="mb-1 block font-semibold">Telefone (WhatsApp)</label>
         <input id={`tel-${chamada.id}`} type="tel" inputMode="tel" autoComplete="tel" placeholder="(67) 99999-9999" className="campo" value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} />
@@ -142,7 +135,7 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
 /** Coordenação: abre uma nova chamada (as áreas vêm uma por linha). */
 export function NovaChamada() {
   const router = useRouter();
-  const [v, setV] = useState({ titulo: '', descricao: '', areas: '' });
+  const [v, setV] = useState({ titulo: '', descricao: '' });
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
@@ -150,12 +143,11 @@ export function NovaChamada() {
     ev.preventDefault();
     setErro('');
     if (v.titulo.trim().length < 3) return setErro('Informe o título (ex.: Equipe de serviço do 90º TLC).');
-    const areas = v.areas.split('\n').map((a) => a.trim()).filter(Boolean);
     setEnviando(true);
-    const r = await chamarPortal('equipe/chamadas', 'POST', { titulo: v.titulo.trim(), descricao: v.descricao.trim() || undefined, areas });
+    const r = await chamarPortal('equipe/chamadas', 'POST', { titulo: v.titulo.trim(), descricao: v.descricao.trim() || undefined });
     setEnviando(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível abrir.');
-    setV({ titulo: '', descricao: '', areas: '' });
+    setV({ titulo: '', descricao: '' });
     router.refresh();
   }
 
@@ -169,10 +161,6 @@ export function NovaChamada() {
         <label htmlFor="ch-desc" className="mb-1 block font-semibold">Explicação (data, local, o que levar…)</label>
         <textarea id="ch-desc" rows={4} maxLength={2000} className="campo py-3" value={v.descricao} onChange={(e) => setV({ ...v, descricao: e.target.value })} />
       </div>
-      <div>
-        <label htmlFor="ch-areas" className="mb-1 block font-semibold">Áreas de serviço (uma por linha)</label>
-        <textarea id="ch-areas" rows={5} className="campo py-3" value={v.areas} onChange={(e) => setV({ ...v, areas: e.target.value })} placeholder={'Cozinha\nLouvor\nAcolhida\nLiturgia\nLimpeza'} />
-      </div>
       <Erro t={erro} />
       <button type="submit" disabled={enviando} className="btn-primario w-full disabled:opacity-60 sm:w-auto">{enviando ? 'Abrindo…' : 'Abrir inscrições e avisar no celular'}</button>
     </form>
@@ -180,7 +168,7 @@ export function NovaChamada() {
 }
 
 /** Coordenação: encerra, reabre ou exclui a chamada. */
-export function AcoesChamada({ id, titulo, status, descricao, areas }: { id: string; titulo: string; status: 'aberta' | 'encerrada'; descricao: string | null; areas: string[] }) {
+export function AcoesChamada({ id, titulo, status, descricao }: { id: string; titulo: string; status: 'aberta' | 'encerrada'; descricao: string | null }) {
   const router = useRouter();
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -188,7 +176,7 @@ export function AcoesChamada({ id, titulo, status, descricao, areas }: { id: str
   async function mudar(novo: 'aberta' | 'encerrada') {
     setOcupado(true);
     setErro('');
-    const r = await chamarPortal(`equipe/chamadas/${id}`, 'PATCH', { titulo, descricao: descricao ?? undefined, areas, status: novo });
+    const r = await chamarPortal(`equipe/chamadas/${id}`, 'PATCH', { titulo, descricao: descricao ?? undefined, status: novo });
     setOcupado(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível salvar.');
     router.refresh();
