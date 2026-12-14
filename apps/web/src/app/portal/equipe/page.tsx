@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 const SITUACAO: Record<string, string> = { pendente: 'Aguardando confirmação da coordenação', confirmado: 'Confirmado(a) na equipe', recusado: 'Não foi possível encaixar desta vez' };
 
 export default async function EquipePagina() {
-  const r = await apiAutenticada<{ data: Chamada[]; pode_gerenciar: boolean; membro_ativo: boolean }>('/equipe');
+  const r = await apiAutenticada<{ data: Chamada[]; pode_gerenciar: boolean; membro_ativo: boolean; meu_telefone: string | null }>('/equipe');
   const abertas = r?.data.filter((c) => c.status === 'aberta') ?? [];
   return (
     <div className="container-tlc max-w-3xl py-8 sm:py-12">
@@ -34,7 +34,7 @@ export default async function EquipePagina() {
               {c.inscrito && c.minha_situacao && (
                 <p className="mt-3 rounded-cartao border border-destaque p-3 text-sm font-semibold">Você está inscrito(a). {SITUACAO[c.minha_situacao]}.</p>
               )}
-              <InscricaoEquipe chamada={c} />
+              <InscricaoEquipe chamada={c} telefoneInicial={r.meu_telefone} />
             </section>
           ))
         )}

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { chamarPortal } from '@/lib/cliente';
+import { formatarTelefone } from '@/lib/telefone';
 
 export interface Chamada {
   id: string;
@@ -15,15 +16,38 @@ export interface Chamada {
   minhas_areas: string[] | null;
   minhas_observacoes: string | null;
   minha_situacao: 'pendente' | 'confirmado' | 'recusado' | null;
+  minha_telefone: string | null;
+  meus_setores: string | null;
+  meu_ultimo_setor: string | null;
+  meu_ja_coordenou: boolean | null;
+  meu_coordenou_detalhe: string | null;
+  minha_disponibilidade: boolean | null;
 }
+
+const Sim = ({ nome, valor, onChange }: { nome: string; valor: boolean | null; onChange: (v: boolean) => void }) => (
+  <div className="flex gap-6">
+    {[true, false].map((b) => (
+      <label key={String(b)} className="flex min-h-[44px] items-center gap-2">
+        <input type="radio" name={nome} className="h-5 w-5" checked={valor === b} onChange={() => onChange(b)} />
+        <span>{b ? 'Sim' : 'Não'}</span>
+      </label>
+    ))}
+  </div>
+);
 
 const Erro = ({ t }: { t: string }) => (t ? <p role="alert" className="rounded-cartao border border-cat-importante p-3 text-sm font-semibold text-cat-importante">{t}</p> : null);
 
 /** Formulário do membro: escolhe onde quer servir e envia (ou atualiza/cancela) a inscrição. */
-export function InscricaoEquipe({ chamada }: { chamada: Chamada }) {
+export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada; telefoneInicial?: string | null }) {
   const router = useRouter();
   const [areas, setAreas] = useState<string[]>(chamada.minhas_areas ?? []);
   const [obs, setObs] = useState(chamada.minhas_observacoes ?? '');
+  const [tel, setTel] = useState(formatarTelefone(chamada.minha_telefone ?? telefoneInicial));
+  const [setores, setSetores] = useState(chamada.meus_setores ?? '');
+  const [ultimo, setUltimo] = useState(chamada.meu_ultimo_setor ?? '');
+  const [coord, setCoord] = useState<boolean | null>(chamada.meu_ja_coordenou);
+  const [coordDet, setCoordDet] = useState(chamada.meu_coordenou_detalhe ?? '');
+  const [disp, setDisp] = useState<boolean | null>(chamada.minha_disponibilidade);
   const [erro, setErro] = useState('');
   const [ok, setOk] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -33,8 +57,21 @@ export function InscricaoEquipe({ chamada }: { chamada: Chamada }) {
     setErro('');
     setOk('');
     if (chamada.areas.length > 0 && areas.length === 0) return setErro('Escolha ao menos uma área para servir.');
+    const digitos = tel.replace(/\D/g, '');
+    if (digitos.length < 10 || digitos.length > 11) return setErro('Informe o telefone com DDD, por exemplo (67) 99999-9999.');
+    if (coord === null) return setErro('Informe se você já foi coordenador(a) em alguma edição do TLC.');
+    if (disp === null) return setErro('Informe se você tem disponibilidade para servir os 3 dias de curso.');
     setEnviando(true);
-    const r = await chamarPortal(`equipe/chamadas/${chamada.id}/inscrever`, 'POST', { areas, observacoes: obs.trim() || undefined });
+    const r = await chamarPortal(`equipe/chamadas/${chamada.id}/inscrever`, 'POST', {
+      areas,
+      telefone: digitos,
+      setores_ja_serviu: setores.trim() || undefined,
+      ultimo_setor: ultimo.trim() || undefined,
+      ja_coordenou: coord,
+      coordenou_detalhe: coord ? coordDet.trim() || undefined : undefined,
+      disponivel_3_dias: disp,
+      observacoes: obs.trim() || undefined,
+    });
     setEnviando(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível enviar.');
     setOk(chamada.inscrito ? 'Inscrição atualizada.' : 'Inscrição enviada! A coordenação vai confirmar.');
@@ -67,6 +104,27 @@ export function InscricaoEquipe({ chamada }: { chamada: Chamada }) {
           </div>
         </fieldset>
       )}
+      <div>
+        <label htmlFor={`tel-${chamada.id}`} className="mb-1 block font-semibold">Telefone (WhatsApp)</label>
+        <input id={`tel-${chamada.id}`} type="tel" inputMode="tel" autoComplete="tel" placeholder="(67) 99999-9999" className="campo" value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} />
+      </div>
+      <div>
+        <label htmlFor={`set-${chamada.id}`} className="mb-1 block font-semibold">Setores em que você já serviu</label>
+        <textarea id={`set-${chamada.id}`} rows={2} maxLength={300} className="campo py-3" value={setores} onChange={(e) => setSetores(e.target.value)} placeholder="Ex.: cozinha, louvor, acolhida" />
+      </div>
+      <div>
+        <label htmlFor={`ult-${chamada.id}`} className="mb-1 block font-semibold">Último setor em que serviu</label>
+        <input id={`ult-${chamada.id}`} maxLength={100} className="campo" value={ultimo} onChange={(e) => setUltimo(e.target.value)} />
+      </div>
+      <fieldset>
+        <legend className="mb-1 font-semibold">Já foi coordenador(a) em alguma edição do TLC?</legend>
+        <Sim nome={`coord-${chamada.id}`} valor={coord} onChange={setCoord} />
+        {coord && <input aria-label="Qual edição e setor" maxLength={200} className="campo mt-1" value={coordDet} onChange={(e) => setCoordDet(e.target.value)} placeholder="Qual edição e setor? (opcional)" />}
+      </fieldset>
+      <fieldset>
+        <legend className="mb-1 font-semibold">Tem disponibilidade para servir os 3 dias de curso?</legend>
+        <Sim nome={`disp-${chamada.id}`} valor={disp} onChange={setDisp} />
+      </fieldset>
       <div>
         <label htmlFor={`obs-${chamada.id}`} className="mb-1 block font-semibold">Observações (opcional)</label>
         <textarea id={`obs-${chamada.id}`} rows={3} maxLength={500} className="campo py-3" value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: só posso no sábado, restrição alimentar, experiência na área…" />
