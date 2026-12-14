@@ -19,6 +19,8 @@ export default async function AdminEquipe() {
       <h1 className="mt-1 text-3xl sm:text-4xl">Equipe de serviço</h1>
       <p className="mt-1 text-texto-apoio">Abra as inscrições quando for ter um TLC ou retiro. Cada pessoa informa onde quer servir, e você encerra quando quiser.</p>
 
+      <p className="mt-3 text-sm text-texto-apoio">Quem tem cargo também pode se inscrever para servir, como qualquer membro: <Link href="/portal/equipe" className="font-semibold text-primaria underline">abrir a minha inscrição</Link>.</p>
+
       <section className="cartao mt-6 p-5 sm:p-6">
         <h2 className="mb-4 text-lg font-bold">Abrir nova chamada</h2>
         <NovaChamada />

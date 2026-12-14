@@ -25,7 +25,7 @@ export default async function EquipePagina() {
         ) : abertas.length === 0 ? (
           <div className="cartao p-8 text-center text-texto-apoio">No momento não há inscrições abertas. Quando a coordenação abrir, você recebe um aviso no celular e a chamada aparece aqui.</div>
         ) : !r.membro_ativo ? (
-          <div className="cartao p-6">Seu cadastro ainda não foi aprovado. Depois que a coordenação aprovar, você poderá se inscrever.</div>
+          <div className="cartao p-6">Não encontramos um cadastro de membro aprovado ligado ao seu acesso. Se você acabou de se cadastrar, aguarde a aprovação da coordenação; se já é membro, avise a Secretaria.</div>
         ) : (
           abertas.map((c) => (
             <section key={c.id} className="cartao p-5 sm:p-6">
