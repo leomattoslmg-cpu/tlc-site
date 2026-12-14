@@ -8,7 +8,6 @@ import { OrganizacaoService } from '../database/organizacao.service';
 import { PushService } from '../push/push.service';
 import type { ChamadaInput, EditarChamadaInput, InscricaoInput, SituacaoInput } from './equipe.schemas';
 
-const limpar = (areas: string[]) => Array.from(new Set(areas.map((a) => a.trim()).filter(Boolean)));
 
 @Injectable()
 export class EquipeService {
@@ -118,18 +117,16 @@ export class EquipeService {
     );
     if (!ch.rows[0]) throw Erros.naoEncontrado('Chamada não encontrada');
     if (ch.rows[0].status !== 'aberta') throw Erros.conflito('As inscrições desta chamada estão encerradas.');
-    const areas = limpar(d.areas);
-    if (areas.length === 0) throw Erros.validacao([{ campo: 'areas', mensagem: 'Informe onde você quer servir.' }]);
     await this.db.transaction(async (c) => {
       await c.query(
-        `INSERT INTO inscricoes_equipe (chamada_id, membro_id, areas, observacoes, telefone, setores_ja_serviu, ultimo_setor, ja_coordenou, coordenou_detalhe, disponivel_3_dias)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (chamada_id, membro_id) DO UPDATE SET areas = EXCLUDED.areas, observacoes = EXCLUDED.observacoes, telefone = EXCLUDED.telefone,
+        `INSERT INTO inscricoes_equipe (chamada_id, membro_id, observacoes, telefone, setores_ja_serviu, ultimo_setor, ja_coordenou, coordenou_detalhe, disponivel_3_dias)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (chamada_id, membro_id) DO UPDATE SET observacoes = EXCLUDED.observacoes, telefone = EXCLUDED.telefone,
            setores_ja_serviu = EXCLUDED.setores_ja_serviu, ultimo_setor = EXCLUDED.ultimo_setor, ja_coordenou = EXCLUDED.ja_coordenou,
            coordenou_detalhe = EXCLUDED.coordenou_detalhe, disponivel_3_dias = EXCLUDED.disponivel_3_dias, atualizado_em = now()`,
-        [chamadaId, membro, areas, d.observacoes || null, d.telefone, d.setores_ja_serviu || null, d.ultimo_setor || null, d.ja_coordenou, d.ja_coordenou ? d.coordenou_detalhe || null : null, d.disponivel_3_dias],
+        [chamadaId, membro, d.observacoes || null, d.telefone, d.setores_ja_serviu, d.ultimo_setor || null, d.ja_coordenou, d.ja_coordenou ? d.coordenou_detalhe || null : null, d.disponivel_3_dias],
       );
-      await this.auditoria.registrar('equipe.inscrever', 'chamadas_equipe', chamadaId, user.id, { areas }, ip, c);
+      await this.auditoria.registrar('equipe.inscrever', 'chamadas_equipe', chamadaId, user.id, {}, ip, c);
     });
   }
 

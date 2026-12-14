@@ -41,7 +41,6 @@ const Erro = ({ t }: { t: string }) => (t ? <p role="alert" className="rounded-c
 /** Formulário do membro: escolhe onde quer servir e envia (ou atualiza/cancela) a inscrição. */
 export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada; telefoneInicial?: string | null }) {
   const router = useRouter();
-  const [areasTxt, setAreasTxt] = useState((chamada.minhas_areas ?? []).join(', '));
   const [obs, setObs] = useState(chamada.minhas_observacoes ?? '');
   const [tel, setTel] = useState(formatarTelefone(chamada.minha_telefone ?? telefoneInicial));
   const [setores, setSetores] = useState(chamada.meus_setores ?? '');
@@ -57,15 +56,13 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     ev.preventDefault();
     setErro('');
     setOk('');
-    const areas = Array.from(new Set(areasTxt.split(/[,;\n]/).map((a) => a.trim().slice(0, 60)).filter(Boolean)));
-    if (areas.length === 0) return setErro('Informe onde você quer servir.');
+    if (!setores.trim()) return setErro('Informe o setor em que você já serviu (se nunca serviu, escreva "nunca servi").');
     const digitos = tel.replace(/\D/g, '');
     if (digitos.length < 10 || digitos.length > 11) return setErro('Informe o telefone com DDD, por exemplo (67) 99999-9999.');
     if (coord === null) return setErro('Informe se você já foi coordenador(a) em alguma edição do TLC.');
     if (disp === null) return setErro('Informe se você tem disponibilidade para servir os 3 dias de curso.');
     setEnviando(true);
     const r = await chamarPortal(`equipe/chamadas/${chamada.id}/inscrever`, 'POST', {
-      areas,
       telefone: digitos,
       setores_ja_serviu: setores.trim() || undefined,
       ultimo_setor: ultimo.trim() || undefined,
@@ -86,7 +83,7 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     const r = await chamarPortal(`equipe/chamadas/${chamada.id}/inscricao`, 'DELETE');
     setEnviando(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível cancelar.');
-    setAreasTxt('');
+    setSetores('');
     setObs('');
     router.refresh();
   }
@@ -94,16 +91,12 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
   return (
     <form onSubmit={enviar} noValidate className="mt-4 space-y-4">
       <div>
-        <label htmlFor={`areas-${chamada.id}`} className="mb-1 block font-semibold">Onde você quer servir?</label>
-        <input id={`areas-${chamada.id}`} maxLength={200} className="campo" value={areasTxt} onChange={(e) => setAreasTxt(e.target.value)} placeholder="Ex.: cozinha, louvor (separe com vírgula)" />
-      </div>
-      <div>
         <label htmlFor={`tel-${chamada.id}`} className="mb-1 block font-semibold">Telefone (WhatsApp)</label>
         <input id={`tel-${chamada.id}`} type="tel" inputMode="tel" autoComplete="tel" placeholder="(67) 99999-9999" className="campo" value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} />
       </div>
       <div>
-        <label htmlFor={`set-${chamada.id}`} className="mb-1 block font-semibold">Setores em que você já serviu</label>
-        <textarea id={`set-${chamada.id}`} rows={2} maxLength={300} className="campo py-3" value={setores} onChange={(e) => setSetores(e.target.value)} placeholder="Ex.: cozinha, louvor, acolhida" />
+        <label htmlFor={`set-${chamada.id}`} className="mb-1 block font-semibold">Setor(es) em que você já serviu</label>
+        <textarea id={`set-${chamada.id}`} rows={2} maxLength={300} className="campo py-3" value={setores} onChange={(e) => setSetores(e.target.value)} placeholder="Ex.: cozinha, louvor, acolhida (se nunca serviu, escreva: nunca servi)" />
       </div>
       <div>
         <label htmlFor={`ult-${chamada.id}`} className="mb-1 block font-semibold">Último setor em que serviu</label>
