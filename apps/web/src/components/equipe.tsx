@@ -38,6 +38,48 @@ const Sim = ({ nome, valor, onChange }: { nome: string; valor: boolean | null; o
   </div>
 );
 
+/**
+ * Setores que aparecem como caixas de seleção na inscrição da equipe.
+ * Para mudar a lista, edite aqui (a ordem da lista é a ordem na tela).
+ */
+export const SETORES_EQUIPE = [
+  'Artes',
+  'Camisetas',
+  'Lojinha',
+  'Cantina',
+  'Secretaria',
+  'Farmácia',
+  'Cozinha',
+  'Casa de Maria',
+  'Limpeza',
+  'Vai e Vem',
+  'Música',
+  'Severino',
+  'Organização',
+  'EPD',
+  'OTA',
+  'Guadá',
+  'Capela',
+  'Imagem e ação',
+  'Pontas de mesa',
+  'Coordenação de Edição',
+];
+const NUNCA_SERVI = 'Nunca servi';
+
+/** Lê o texto guardado ("Cozinha, Artes, Outro setor") de volta para as caixas marcadas e o campo "Outro". */
+function lerSetores(texto: string | null) {
+  const marcados: string[] = [];
+  const outros: string[] = [];
+  let nunca = false;
+  for (const parte of (texto ?? '').split(',').map((p) => p.trim()).filter(Boolean)) {
+    const conhecido = SETORES_EQUIPE.find((s) => s.toLowerCase() === parte.toLowerCase());
+    if (conhecido) marcados.push(conhecido);
+    else if (parte.toLowerCase() === NUNCA_SERVI.toLowerCase()) nunca = true;
+    else outros.push(parte);
+  }
+  return { marcados, outro: outros.join(', '), nunca };
+}
+
 const Erro = ({ t }: { t: string }) => (t ? <p role="alert" className="rounded-cartao border border-cat-importante p-3 text-sm font-semibold text-cat-importante">{t}</p> : null);
 
 /** Formulário do membro: escolhe onde quer servir e envia (ou atualiza/cancela) a inscrição. */
@@ -45,7 +87,10 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
   const router = useRouter();
   const [obs, setObs] = useState(chamada.minhas_observacoes ?? '');
   const [tel, setTel] = useState(formatarTelefone(chamada.minha_telefone ?? telefoneInicial));
-  const [setores, setSetores] = useState(chamada.meus_setores ?? '');
+  const inicial = lerSetores(chamada.meus_setores);
+  const [marcados, setMarcados] = useState<string[]>(inicial.marcados);
+  const [outro, setOutro] = useState(inicial.outro);
+  const [nunca, setNunca] = useState(inicial.nunca);
   const [ultimo, setUltimo] = useState(chamada.meu_ultimo_setor ?? '');
   const [coord, setCoord] = useState<boolean | null>(chamada.meu_ja_coordenou);
   const [coordDet, setCoordDet] = useState(chamada.meu_coordenou_detalhe ?? '');
@@ -60,7 +105,10 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     ev.preventDefault();
     setErro('');
     setOk('');
-    if (!setores.trim()) return setErro('Informe o setor em que você já serviu (se nunca serviu, escreva "nunca servi").');
+    const lista = nunca ? [NUNCA_SERVI] : [...SETORES_EQUIPE.filter((s) => marcados.includes(s)), ...(outro.trim() ? [outro.trim()] : [])];
+    if (lista.length === 0) return setErro('Marque os setores em que você já serviu (ou "Nunca servi").');
+    const setores = lista.join(', ');
+    if (setores.length > 300) return setErro('O texto em "Outro" ficou muito longo. Resuma um pouco.');
     const digitos = tel.replace(/\D/g, '');
     if (digitos.length < 10 || digitos.length > 11) return setErro('Informe o telefone com DDD, por exemplo (67) 99999-9999.');
     if (coord === null) return setErro('Informe se você já foi coordenador(a) em alguma edição do TLC.');
@@ -68,7 +116,7 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     setEnviando(true);
     const r = await chamarPortal(`equipe/chamadas/${chamada.id}/inscrever`, 'POST', {
       telefone: digitos,
-      setores_ja_serviu: setores.trim() || undefined,
+      setores_ja_serviu: setores,
       ultimo_setor: ultimo.trim() || undefined,
       ja_coordenou: coord,
       coordenou_detalhe: coord ? coordDet.trim() || undefined : undefined,
@@ -88,7 +136,9 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     const r = await chamarPortal(`equipe/chamadas/${chamada.id}/inscricao`, 'DELETE');
     setEnviando(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível cancelar.');
-    setSetores('');
+    setMarcados([]);
+    setOutro('');
+    setNunca(false);
     setObs('');
     router.refresh();
   }
@@ -115,10 +165,30 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
         <label htmlFor={`tel-${chamada.id}`} className="mb-1 block font-semibold">Telefone (WhatsApp)</label>
         <input id={`tel-${chamada.id}`} type="tel" inputMode="tel" autoComplete="tel" placeholder="(67) 99999-9999" className="campo" value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} />
       </div>
-      <div>
-        <label htmlFor={`set-${chamada.id}`} className="mb-1 block font-semibold">Setor(es) em que você já serviu</label>
-        <textarea id={`set-${chamada.id}`} rows={2} maxLength={300} className="campo py-3" value={setores} onChange={(e) => setSetores(e.target.value)} placeholder="Ex.: cozinha, louvor, acolhida (se nunca serviu, escreva: nunca servi)" />
-      </div>
+      <fieldset>
+        <legend className="mb-1 font-semibold">Setor(es) em que você já serviu</legend>
+        <p className="mb-2 text-sm">Marque todos em que você já serviu.</p>
+        <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+          {SETORES_EQUIPE.map((s) => (
+            <label key={s} className={`flex min-h-[44px] items-center gap-3 ${nunca ? 'opacity-50' : ''}`}>
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0"
+                disabled={nunca}
+                checked={!nunca && marcados.includes(s)}
+                onChange={(e) => setMarcados(e.target.checked ? [...marcados, s] : marcados.filter((m) => m !== s))}
+              />
+              <span>{s}</span>
+            </label>
+          ))}
+        </div>
+        <label htmlFor={`outro-${chamada.id}`} className={`mt-2 block text-sm font-semibold ${nunca ? 'opacity-50' : ''}`}>Outro setor (opcional)</label>
+        <input id={`outro-${chamada.id}`} maxLength={80} disabled={nunca} className="campo mt-1 disabled:opacity-50" value={nunca ? '' : outro} onChange={(e) => setOutro(e.target.value)} placeholder="Se serviu em um setor que não está na lista, escreva aqui" />
+        <label className="mt-3 flex min-h-[44px] items-center gap-3 border-t pt-3">
+          <input type="checkbox" className="h-5 w-5 shrink-0" checked={nunca} onChange={(e) => setNunca(e.target.checked)} />
+          <span className="font-semibold">Nunca servi</span>
+        </label>
+      </fieldset>
       <div>
         <label htmlFor={`ult-${chamada.id}`} className="mb-1 block font-semibold">Último setor em que serviu</label>
         <input id={`ult-${chamada.id}`} maxLength={100} className="campo" value={ultimo} onChange={(e) => setUltimo(e.target.value)} />
