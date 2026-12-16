@@ -42,6 +42,7 @@ export default async function InscritosEquipe({ params, searchParams }: { params
           <h1 className="text-3xl">{d.chamada.titulo}</h1>
           <p className="mt-1 text-texto-apoio">{d.chamada.status === 'aberta' ? 'Inscrições abertas' : 'Inscrições encerradas'} · {d.data.length} inscrito(s): {por('confirmado')} confirmado(s), {por('pendente')} pendente(s), {por('recusado')} recusado(s)</p>
         </div>
+        <a href={`/api/portal/proxy/equipe/chamadas/${id}/planilha`} download className="btn-primario min-h-[44px] gap-2 px-4">Baixar planilha (Excel)</a>
         <AcoesChamada id={id} titulo={d.chamada.titulo} status={d.chamada.status} descricao={completa?.descricao ?? null} condicoes={completa?.condicoes ?? null} />
       </div>
 

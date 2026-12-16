@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { AuthGuard, RequisicaoAutenticada } from '../auth/auth.guard';
 import { Permissao, PermissaoGuard } from '../auth/permissao.guard';
 import { Erros } from '../common/errors';
@@ -48,6 +49,16 @@ export class EquipeController {
   @Permissao('equipe:gerenciar')
   inscricoes(@Param('id', id()) cid: string) {
     return this.equipe.inscricoes(cid);
+  }
+
+  /** Planilha dos inscritos (abre direto no Excel). */
+  @Get('chamadas/:id/planilha')
+  @Permissao('equipe:gerenciar')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  async planilha(@Param('id', id()) cid: string, @Req() req: RequisicaoAutenticada, @Res({ passthrough: true }) res: Response) {
+    const p = await this.equipe.planilha(usuario(req), cid, req.ip);
+    res.setHeader('Content-Disposition', `attachment; filename="${p.nome}"`);
+    return p.conteudo;
   }
 
   @Post('chamadas/:id/inscrever')
