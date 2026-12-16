@@ -6,8 +6,24 @@ import { Erros } from '../common/errors';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { PushService } from './push.service';
 
+/** Só endereços de push dos navegadores de verdade (https). Impede o servidor de ser usado para chamar endereços internos. */
+const PROVEDORES_PUSH = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'push.apple.com', 'notify.windows.com', 'push.services.mozilla.com'];
+const endpointPush = z
+  .string()
+  .url()
+  .max(1000)
+  .refine((u) => {
+    try {
+      const { protocol, hostname, port } = new URL(u);
+      if (protocol !== 'https:' || (port && port !== '443')) return false;
+      return PROVEDORES_PUSH.some((h) => hostname === h || hostname.endsWith(`.${h}`));
+    } catch {
+      return false;
+    }
+  }, 'Endereço de notificação não permitido');
+
 const inscreverSchema = z.object({
-  endpoint: z.string().url().max(1000),
+  endpoint: endpointPush,
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(10).max(100) }),
 });
 type InscreverInput = z.infer<typeof inscreverSchema>;

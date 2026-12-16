@@ -97,7 +97,8 @@ export class CadastroService {
         const hashCpf = this.crypto.hashCpf(d.cpf);
         const dup = await c.query('SELECT 1 FROM membros WHERE organizacao_id = $1 AND cpf_hash = $2', [org, hashCpf]);
         if (dup.rows.length) {
-          throw new AppError(409, 'CPF_EXISTS', 'Já existe um cadastro com este CPF', 'Se for o seu, entre com o CPF e a senha. Se esqueceu a senha, fale com a Secretaria.');
+          // Não revela quem já é cadastrado: responde igual a um cadastro novo (nada é criado). Quem já tem conta vê o aviso "entre com o CPF".
+          return;
         }
         const ig = await c.query<{ id: string }>('SELECT id FROM igrejas WHERE organizacao_id = $1 ORDER BY criado_em LIMIT 1', [org]);
         if (!ig.rows[0]) throw new AppError(503, 'NO_CHURCH', 'Cadastro indisponível', 'A coordenação ainda não configurou a igreja.');
@@ -120,9 +121,7 @@ export class CadastroService {
       if (e instanceof AppError) throw e;
       const cod = (e as { code?: string }).code;
       const msg = (e as { message?: string }).message ?? '';
-      if (cod === '23505') {
-        throw new AppError(409, 'ALREADY_EXISTS', 'Já existe um cadastro com estes dados', 'Confira o CPF e o e-mail. Se for você, entre com o CPF e a senha.');
-      }
+      if (cod === '23505') return; // CPF ou e-mail já usados: resposta igual à de sucesso, para não revelar quem é membro.
       if (cod === '23514' && msg.includes('13 anos')) {
         throw new AppError(422, 'AGE_MIN', 'Idade mínima não atendida', 'O cadastro é permitido a partir de 13 anos.');
       }

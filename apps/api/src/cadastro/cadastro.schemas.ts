@@ -17,7 +17,7 @@ export const cadastroSchema = z.object({
   cidade: z.string().trim().min(2, 'Informe a cidade').max(80),
   telefone: z.string().regex(/^\+[1-9]\d{7,14}$/, 'Telefone com DDD, por exemplo (67) 99999-9999'),
   email: z.string().trim().toLowerCase().email('Confira o e-mail'),
-  senha: z.string().superRefine((s, ctx) => {
+  senha: z.string().max(200, 'Senha longa demais').superRefine((s, ctx) => {
     const e = erroDeSenha(s);
     if (e) ctx.addIssue({ code: z.ZodIssueCode.custom, message: e });
   }),

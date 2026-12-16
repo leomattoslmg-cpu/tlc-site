@@ -113,6 +113,7 @@ export function CadastroForm({ token }: { token?: string }) {
       <div role="status" className="space-y-2 text-center">
         <h2 className="text-xl">Cadastro enviado!</h2>
         <p className="text-texto-apoio">A coordenação vai conferir o seu cadastro e aprovar o seu acesso. Depois disso, entre com o seu CPF e a senha que você criou.</p>
+        <p className="text-sm text-texto-apoio">Se você já tinha cadastro, nada muda: entre com o seu CPF e a sua senha. Se esqueceu a senha, fale com a Secretaria do TLC.</p>
         <Link href="/portal/entrar" className="btn-secundario mt-3">Ir para a entrada</Link>
       </div>
     );

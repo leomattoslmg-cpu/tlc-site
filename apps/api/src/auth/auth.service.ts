@@ -142,7 +142,8 @@ export class AuthService {
 
   /** O token de acesso vale 15 minutos, mas a sessão precisa continuar ativa (logout vale na hora). */
   async sessaoAtiva(sessaoId: string): Promise<boolean> {
-    const r = await this.db.query('SELECT 1 FROM sessoes WHERE id = $1 AND revogado_em IS NULL AND expira_em > now()', [sessaoId]);
+    const r = await this.db.query(`SELECT 1 FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
+        WHERE s.id = $1 AND s.revogado_em IS NULL AND s.expira_em > now() AND u.status = 'ativo'`, [sessaoId]);
     return r.rows.length > 0;
   }
 

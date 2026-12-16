@@ -14,6 +14,9 @@ export class AuthController {
   // adivinhar senha é o bloqueio por conta (5 erros = 15 minutos), feito no AuthService.
   private readonly limiteLogin = new RateLimiter(600, 15 * 60 * 1000);
 
+  // Renovação de sessão: teto folgado por IP, só para frear inundação de pedidos falsos.
+  private readonly limiteRefresh = new RateLimiter(1200, 15 * 60 * 1000);
+
   constructor(private readonly auth: AuthService) {}
 
   @Post('login')
@@ -26,6 +29,7 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(200)
   refresh(@Body(new ZodValidationPipe(refreshSchema)) corpo: { refresh_token: string }, @Req() req: Request) {
+    this.limiteRefresh.consumir(req.ip ?? 'anonimo');
     return this.auth.renovar(corpo.refresh_token, req.ip);
   }
 
