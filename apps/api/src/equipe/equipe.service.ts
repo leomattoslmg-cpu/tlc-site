@@ -119,31 +119,15 @@ export class EquipeService {
     if (ch.rows[0].status !== 'aberta') throw Erros.conflito('As inscrições desta chamada estão encerradas.');
     if (ch.rows[0].condicoes && !d.ciente) throw Erros.validacao([{ campo: 'ciente', mensagem: 'Confirme que leu e está ciente das condições.' }]);
     await this.db.transaction(async (c) => {
-      await c.query(
+      const ins = await c.query(
         `INSERT INTO inscricoes_equipe (chamada_id, membro_id, observacoes, telefone, setores_ja_serviu, ultimo_setor, ja_coordenou, coordenou_detalhe, disponivel_3_dias, ciente_em)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $10::boolean THEN now() END)
-         ON CONFLICT (chamada_id, membro_id) DO UPDATE SET observacoes = EXCLUDED.observacoes, telefone = EXCLUDED.telefone,
-           setores_ja_serviu = EXCLUDED.setores_ja_serviu, ultimo_setor = EXCLUDED.ultimo_setor, ja_coordenou = EXCLUDED.ja_coordenou,
-           coordenou_detalhe = EXCLUDED.coordenou_detalhe, disponivel_3_dias = EXCLUDED.disponivel_3_dias,
-           ciente_em = COALESCE(inscricoes_equipe.ciente_em, EXCLUDED.ciente_em), atualizado_em = now()`,
+         ON CONFLICT (chamada_id, membro_id) DO NOTHING RETURNING id`,
         [chamadaId, membro, d.observacoes || null, d.telefone, d.setores_ja_serviu, d.ultimo_setor || null, d.ja_coordenou, d.ja_coordenou ? d.coordenou_detalhe || null : null, d.disponivel_3_dias, d.ciente],
       );
+      // Cada pessoa se inscreve uma única vez por chamada (os dados vão para a planilha e as equipes são montadas a partir dela).
+      if (!ins.rowCount) throw Erros.conflito('Você já está inscrito(a) nesta chamada. Cada pessoa só pode se inscrever uma vez.');
       await this.auditoria.registrar('equipe.inscrever', 'chamadas_equipe', chamadaId, user.id, {}, ip, c);
-    });
-  }
-
-  async cancelar(user: UsuarioAutenticado, chamadaId: string, ip?: string): Promise<void> {
-    const org = await this.organizacao.id();
-    const membro = await this.membroAtivo(user.id);
-    if (!membro) throw Erros.semPermissao();
-    await this.db.transaction(async (c) => {
-      const r = await c.query(
-        `DELETE FROM inscricoes_equipe i USING chamadas_equipe ch
-          WHERE i.chamada_id = ch.id AND ch.id = $1 AND ch.organizacao_id = $2 AND ch.status = 'aberta' AND i.membro_id = $3`,
-        [chamadaId, org, membro],
-      );
-      if (!r.rowCount) throw Erros.conflito('Não há inscrição para cancelar (ou as inscrições já foram encerradas).');
-      await this.auditoria.registrar('equipe.cancelar', 'chamadas_equipe', chamadaId, user.id, {}, ip, c);
     });
   }
 

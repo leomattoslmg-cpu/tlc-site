@@ -82,7 +82,7 @@ function lerSetores(texto: string | null) {
 
 const Erro = ({ t }: { t: string }) => (t ? <p role="alert" className="rounded-cartao border border-cat-importante p-3 text-sm font-semibold text-cat-importante">{t}</p> : null);
 
-/** Formulário do membro: escolhe onde quer servir e envia (ou atualiza/cancela) a inscrição. */
+/** Formulário do membro: preenche e envia a inscrição (uma única vez por chamada). */
 export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada; telefoneInicial?: string | null }) {
   const router = useRouter();
   const [obs, setObs] = useState(chamada.minhas_observacoes ?? '');
@@ -126,21 +126,25 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
     });
     setEnviando(false);
     if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível enviar.');
-    setOk(chamada.inscrito ? 'Inscrição atualizada.' : 'Inscrição enviada! A coordenação vai confirmar.');
+    setOk('Inscrição enviada! A coordenação vai confirmar.');
     router.refresh();
   }
 
-  async function cancelar() {
-    if (!window.confirm('Cancelar a sua inscrição?')) return;
-    setEnviando(true);
-    const r = await chamarPortal(`equipe/chamadas/${chamada.id}/inscricao`, 'DELETE');
-    setEnviando(false);
-    if (!r.ok) return setErro(r.mensagem ?? 'Não foi possível cancelar.');
-    setMarcados([]);
-    setOutro('');
-    setNunca(false);
-    setObs('');
-    router.refresh();
+  // Cada pessoa se inscreve uma vez: depois de enviada, a inscrição aparece só para conferência.
+  if (chamada.inscrito) {
+    return (
+      <div className="mt-4 space-y-2 rounded-cartao border border-borda p-4">
+        <p className="font-semibold">Sua inscrição foi registrada. Ela não pode ser repetida nem alterada por aqui.</p>
+        <dl className="space-y-1 text-sm">
+          <div><dt className="inline font-semibold">Telefone: </dt><dd className="inline">{formatarTelefone(chamada.minha_telefone) || '—'}</dd></div>
+          <div><dt className="inline font-semibold">Setores em que já serviu: </dt><dd className="inline">{chamada.meus_setores || '—'}</dd></div>
+          <div><dt className="inline font-semibold">Último setor: </dt><dd className="inline">{chamada.meu_ultimo_setor || '—'}</dd></div>
+          <div><dt className="inline font-semibold">Já foi coordenador(a): </dt><dd className="inline">{chamada.meu_ja_coordenou === null ? '—' : chamada.meu_ja_coordenou ? 'Sim' : 'Não'}</dd></div>
+          <div><dt className="inline font-semibold">Disponível os 3 dias: </dt><dd className="inline">{chamada.minha_disponibilidade === null ? '—' : chamada.minha_disponibilidade ? 'Sim' : 'Não'}</dd></div>
+        </dl>
+        <p className="text-sm text-texto-apoio">Se algum dado estiver errado, fale com a coordenação.</p>
+      </div>
+    );
   }
 
   if (!liberado && chamada.condicoes) {
@@ -209,8 +213,7 @@ export function InscricaoEquipe({ chamada, telefoneInicial }: { chamada: Chamada
       <Erro t={erro} />
       {ok && <p role="status" className="rounded-cartao border border-cat-eventos p-3 text-sm font-semibold text-cat-eventos">{ok}</p>}
       <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={enviando} className="btn-primario disabled:opacity-60">{enviando ? 'Enviando…' : chamada.inscrito ? 'Atualizar minha inscrição' : 'Quero servir'}</button>
-        {chamada.inscrito && <button type="button" onClick={cancelar} disabled={enviando} className="btn-secundario disabled:opacity-60">Cancelar inscrição</button>}
+        <button type="submit" disabled={enviando} className="btn-primario disabled:opacity-60">{enviando ? 'Enviando…' : 'Enviar inscrição'}</button>
       </div>
     </form>
   );

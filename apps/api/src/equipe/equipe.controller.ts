@@ -56,12 +56,6 @@ export class EquipeController {
     await this.equipe.inscrever(usuario(req), cid, corpo, req.ip);
   }
 
-  @Delete('chamadas/:id/inscricao')
-  @HttpCode(204)
-  async cancelar(@Param('id', id()) cid: string, @Req() req: RequisicaoAutenticada): Promise<void> {
-    await this.equipe.cancelar(usuario(req), cid, req.ip);
-  }
-
   @Patch('inscricoes/:id')
   @HttpCode(204)
   @Permissao('equipe:gerenciar')
