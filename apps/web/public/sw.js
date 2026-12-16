@@ -21,7 +21,9 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/portal';
+  // Só abre páginas do próprio site (caminho que começa com uma única barra).
+  let url = (e.notification.data && e.notification.data.url) || '/portal';
+  if (typeof url !== 'string' || !/^\/(?!\/)/.test(url)) url = '/portal';
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
       for (const c of lista) {

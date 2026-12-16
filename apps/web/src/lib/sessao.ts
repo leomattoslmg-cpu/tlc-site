@@ -42,9 +42,11 @@ export async function apiAutenticada<T>(caminho: string): Promise<T | null> {
 
 /** Endereço do próprio site (para o QR Code apontar certo), tirado do pedido atual. */
 export async function origemDoSite(): Promise<string> {
+  // Endereço fixo (configurado), nunca o cabeçalho Host do pedido: ele pode ser forjado e desviar o QR para outro site.
+  const fixo = process.env.NEXT_PUBLIC_SITE_URL;
+  if (fixo) return fixo.replace(/\/+$/, '');
   const { headers } = await import('next/headers');
   const h = headers();
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3001';
-  const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
-  return `${proto}://${host}`;
+  const host = h.get('host') ?? 'localhost:3001';
+  return `${host.startsWith('localhost') ? 'http' : 'https'}://${host}`;
 }

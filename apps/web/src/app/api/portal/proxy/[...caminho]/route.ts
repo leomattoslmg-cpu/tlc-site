@@ -13,8 +13,13 @@ async function repassar(req: NextRequest, { params }: { params: { caminho: strin
   if (!PERMITIDOS.includes(area)) return NextResponse.json({ mensagem: 'Não encontrado.' }, { status: 404 });
 
   // Mesma origem apenas (defesa contra pedidos vindos de outros sites).
-  const origem = req.headers.get('origin');
-  if (req.method !== 'GET' && origem && origem !== req.nextUrl.origin) return NextResponse.json({ mensagem: 'Origem não permitida.' }, { status: 403 });
+  // Quem muda dados precisa vir do próprio site: Origin igual, ou (se faltar) o navegador dizer same-origin.
+  if (req.method !== 'GET') {
+    const origem = req.headers.get('origin');
+    const mesmo = origem ? origem === req.nextUrl.origin : req.headers.get('sec-fetch-site') === 'same-origin';
+    if (!mesmo) return NextResponse.json({ mensagem: 'Origem não permitida.' }, { status: 403 });
+  }
+  if (Number(req.headers.get('content-length') ?? 0) > 200_000) return NextResponse.json({ mensagem: 'Pedido grande demais.' }, { status: 413 });
 
   let acesso = req.cookies.get(COOKIE_ACESSO)?.value;
   let novos: Tokens | null = null;
